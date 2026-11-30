@@ -128,7 +128,7 @@
 |---|---|
 | `A` `B` `C` `D` `E` `F` `G` | Нота |
 | `Shift` + буква | Нота с диезом |
-| `Пробел`, затем буква | Нота с бемолем |
+| `Alt` + нота | Ответить нотой с бемолем (например, Alt+D = Db) |
 
 ### Вкладка «Обучение»
 
@@ -486,7 +486,7 @@ For a MIDI keyboard the browser must support Web MIDI. If the file is opened str
 |---|---|
 | `A` `B` `C` `D` `E` `F` `G` | Note |
 | `Shift` + letter | Note with a sharp |
-| `Space`, then a letter | Note with a flat |
+| `Alt` + letter | Answer with a flat note (e.g., Alt+D = Db) |
 
 ### "Training" tab
 
@@ -844,7 +844,7 @@ The distance to the keyboard and fingerboard can also be changed in the menu —
 |---|---|
 | `A` `B` `C` `D` `E` `F` `G` | 音符 |
 | `Shift` + 字母 | 带升号的音 |
-| `空格`，然后按字母 | 带降号的音 |
+| `Alt` + 音符 | 用降音符回答（例如，Alt+D = Db） |
 
 ### 「训练」标签页
 
