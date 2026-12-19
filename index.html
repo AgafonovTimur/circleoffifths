@@ -4554,6 +4554,9 @@ function isUserClick(e){ return e.isTrusted || e.penPress === true; }
               <label><input type="checkbox" id="level3NameChordCheckbox"><span data-i18n="nameChordOnly">Назови аккорд</span></label>
               <span class="infoIcon" data-i18n-tip="tipNameChord" data-tip="Отображается аккорд. Нужно выбрать из предложенных вариантов.">i</span>
             </div>
+            <div id="level3NameCenterRow" class="l3NameRow" style="margin-left:24px;">
+              <label><input type="checkbox" id="level3NameCenterCheckbox"><span data-i18n="nameCenterNote">Отображать ноту в центре круга</span></label>
+            </div>
         </div></div></div>
       </div>
       <div class="setCat" id="level3CatModes">
@@ -4630,6 +4633,9 @@ function isUserClick(e){ return e.isTrusted || e.penPress === true; }
             <div id="level3NameModesRow" class="l3NameRow">
               <label><input type="checkbox" id="level3NameModesCheckbox"><span data-i18n="nameModeOnly">Назови лад</span></label>
               <span class="infoIcon" data-i18n-tip="tipNameModeOnly" data-tip="Отображается лад. Нужно выбрать из предложенных вариантов.">i</span>
+            </div>
+            <div id="level3NameCenterModesRow" class="l3NameRow" style="margin-left:24px;">
+              <label><input type="checkbox" id="level3NameCenterModesCheckbox"><span data-i18n="nameCenterNote">Отображать ноту в центре круга</span></label>
             </div>
         </div></div></div>
       </div>
@@ -6230,6 +6236,11 @@ const I18N = {
     en:'Name the chord',
     zh:'说出和弦'
   },
+  nameCenterNote: {
+    ru:'Отображать ноту в центре круга',
+    en:'Show the note in the circle center',
+    zh:'在圆心显示音名'
+  },
   nameModeOnly: {
     ru:'Назови лад',
     en:'Name the mode',
@@ -6808,6 +6819,22 @@ const L3_NAME_MODE_KEY = 'circleL3NameMode';   // старый общий клю
 const L3_NAME_CHORD_KEY = 'circleL3NameChord';
 const L3_NAME_MODES_KEY = 'circleL3NameModes';
 let l3NameChordOn = false, l3NameModesOn = false;
+// "Отображать ноту в центре круга" (под "Назови аккорд"): выключена по
+// умолчанию — тогда в центре пусто, на круге и на клавишах\грифе тоника
+// зелёная, остальные ноты аккорда синие.
+const L3_NAME_CENTER_KEY = 'circleL3NameCenter';
+let l3NameCenterOn = false;
+try{ l3NameCenterOn = localStorage.getItem(L3_NAME_CENTER_KEY) === '1'; }catch(e){}
+// то же для "Назови лад": тоника зелёная, остальные ноты лада синие
+// (повышенные ступени — красные), в центре пусто
+const L3_NAME_CENTER_MODES_KEY = 'circleL3NameCenterModes';
+let l3NameCenterModesOn = false;
+try{ l3NameCenterModesOn = localStorage.getItem(L3_NAME_CENTER_MODES_KEY) === '1'; }catch(e){}
+// "Назови аккорд\лад" без ноты в центре (у аккордов и ладов свои галки)
+function l3NameQuiet(){
+  if(!(l3NameMode && currentL3)) return false;
+  return currentL3.modeType ? !l3NameCenterModesOn : !l3NameCenterOn;
+}
 (function(){
   let old = false, c = null, m = null;
   try{
@@ -11547,7 +11574,7 @@ function computeL3PianoNotes(){
       const isRaised = raisedSemitones && modeCfgForColor.formula && raisedSemitones.has(modeCfgForColor.formula[i]);
       let color = i===0 ? 'var(--green)' : (isRaised ? 'var(--red-flash)' : 'rgba(59,109,145,0.9)');
       // "Назови аккорд/лад": все ноты лада синие (тоника тоже), повышенные — красные
-      if(l3NameMode) color = isRaised ? 'var(--red-flash)' : 'rgba(59,109,145,0.9)';
+      if(l3NameMode) color = isRaised ? 'var(--red-flash)' : (i === 0 && !l3NameCenterModesOn ? 'var(--green)' : 'rgba(59,109,145,0.9)');
       notesMode.push({ letter:p.letter, offset:p.offset, pc:p.pc, rank:rankM, degree:(i===0?'root':'second'), color });
     });
     return notesMode;
@@ -11563,7 +11590,7 @@ function computeL3PianoNotes(){
     const rank = pl.rank, extra = pl.extra;
     const degree = degreeNames[i] || 'root';
     // "Назови аккорд/лад": все ноты аккорда зелёные
-    const color = l3NameMode ? 'var(--green)' : (TRAIN_DEGREE_COLOR[degree] || 'var(--green)');
+    const color = l3NameMode ? ((!l3NameCenterOn && i !== 0) ? 'rgba(59,109,145,0.9)' : 'var(--green)') : (TRAIN_DEGREE_COLOR[degree] || 'var(--green)');
     notes.push({ letter:p.letter, offset:p.offset, pc:p.pc, rank, extra, degree, color });
   });
   // Обращение: ноты выстраиваются слева направо в порядке обращения
@@ -16921,7 +16948,10 @@ function l3CenterDisplayName(){
     return l3DegQ.kind === 'chord' ? l3DegFmt(l3DegQ.deg, 'chord') : l3DegQ.chordNames[l3DegQ.deg];
   }
   if(!currentL3) return '';
-  if(l3NameMode) return String(currentL3.spellRoot || currentL3.tonicNoteRaw || currentL3.name).replace(/m$/, '');
+  if(l3NameMode){
+    if(l3NameQuiet()) return '';
+    return String(currentL3.spellRoot || currentL3.tonicNoteRaw || currentL3.name).replace(/m$/, '');
+  }
   return currentL3.name;
 }
 
@@ -16940,12 +16970,14 @@ function l3NameCellColors(){
     for(let k = -cfg.L; k <= cfg.R; k++){
       const idx = ((currentL3.index + k) % 12 + 12) % 12;
       const raised = k !== 0 && raiseList.some(r => r.cellOffset === k);
-      out.push([currentL3.ring + '-' + idx, raised ? 'var(--red-flash)' : blue]);
+      out.push([currentL3.ring + '-' + idx, raised ? 'var(--red-flash)' : (k === 0 && !l3NameCenterModesOn ? 'var(--green)' : blue)]);
     }
     return out;
   }
+  const quietBlue = l3NameCenterOn ? null : keyBlendColor('rgba(59,109,145,0.8)');
+  const tonicKey = currentL3.ring + '-' + currentL3.index;
   l3NameChordCells(currentL3.chordType, currentL3.ring, currentL3.index).forEach(k=>{
-    out.push([k, 'var(--green)']);
+    out.push([k, (quietBlue && k !== tonicKey) ? quietBlue : 'var(--green)']);
   });
   return out;
 }
@@ -17379,6 +17411,21 @@ function onL3NameCheckbox(family, on){
   if(!cb) return;
   cb.checked = fam === 'chords' ? l3NameChordOn : l3NameModesOn;
   cb.addEventListener('change', ()=> onL3NameCheckbox(fam, cb.checked));
+});
+
+[['level3NameCenterCheckbox', false], ['level3NameCenterModesCheckbox', true]].forEach(([id, forModes])=>{
+  const cb = document.getElementById(id);
+  if(!cb) return;
+  cb.checked = forModes ? l3NameCenterModesOn : l3NameCenterOn;
+  cb.addEventListener('change', ()=>{
+    if(forModes) l3NameCenterModesOn = cb.checked; else l3NameCenterOn = cb.checked;
+    try{ localStorage.setItem(forModes ? L3_NAME_CENTER_MODES_KEY : L3_NAME_CENTER_KEY, cb.checked ? '1' : '0'); }catch(e){}
+    if(practiceLevel === 3 && currentL3){
+      setNoteText(centerText, l3CenterDisplayName());
+      applyL3NameCircleHighlight();
+      updateL3Piano();
+    }
+  });
 });
 
 /* =========================================================
