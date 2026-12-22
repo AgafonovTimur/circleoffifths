@@ -12148,6 +12148,8 @@ function updateL3PianoRaw(){
   const shouldShow = inP3 && l3ShowPiano && !l3DegreeMode;
   updateL3WedgeVisibility();
   applyL3NameCircleHighlight();
+  // клавиатуру/гриф включили или убрали — подпись обращения обновляется сразу
+  if(nameMode){ try{ updateL3CenterModeLabel(); }catch(e){} }
   const notes = shouldShow ? computeL3PianoNotes() : null;
   // вкладка "Ноты": своя клавиатура/гриф на этом же месте
   // ("Начало" рисует свою клавиатуру в центре — см. begRender)
@@ -15717,7 +15719,6 @@ function l3ChordOrderLetters(ring, tonicIndex, type, inversion){
 
 // Какое обращение выпадет очередному вопросу (0 — основной вид).
 function pickL3Inversion(type, ring){
-  if(l3NameMode) return 0;
   const variants = chordVariantsFor(type, ring);
   const avail = Array.from(l3Inversions).filter(i => variants.includes(i));
   if(!avail.length) return 0;
@@ -15781,15 +15782,18 @@ function l3VariantButtonList(){
 function l3InversionsEnabled(){
   let family = 'chords';
   try{ family = level3Family; }catch(e){ family = 'chords'; }
-  return family !== 'modes' && !l3NameMode && !l3DegreeMode;
+  return family !== 'modes' && !l3DegreeMode;
 }
+// Галки "С бемолями\диезами" / "Правильно", "Киношное" и Drop 2/3
+// действуют и в "Назови аккорд"
+function l3InvExtrasEnabled(){ return l3InversionsEnabled(); }
 
 // Строка "Выбор обращения" гаснет вместе с кнопками, когда выбран лад
 // (см. l3InversionsEnabled).
 function updateL3InversionsRowAvailability(){
   let family = 'chords';
   try{ family = level3Family; }catch(e){ family = 'chords'; }
-  const modes = (family === 'modes') || l3NameMode || l3DegreeMode;
+  const modes = (family === 'modes') || l3DegreeMode;
   const row = document.getElementById('level3InversionsRow');
   if(row) row.classList.toggle('disabled', modes);
 }
@@ -15798,28 +15802,29 @@ function renderL3InversionButtons(){
   if(!level3InversionBtnsEl) return;
   updateL3InversionsRowAvailability();
   const enabled = l3InversionsEnabled();
+  const extras = l3InvExtrasEnabled();
   if(level3InvStyleCorrectCheckbox){
     level3InvStyleCorrectCheckbox.checked = l3InvStyle === 'correct';
-    level3InvStyleCorrectCheckbox.disabled = !enabled;
+    level3InvStyleCorrectCheckbox.disabled = !extras;
   }
   if(level3InvStyleAccCheckbox){
     level3InvStyleAccCheckbox.checked = l3InvStyle === 'acc';
-    level3InvStyleAccCheckbox.disabled = !enabled;
+    level3InvStyleAccCheckbox.disabled = !extras;
   }
   // ВРЕМЕННО ОТКЛЮЧЕНО "удобно":
   // if(level3InvStyleEasyCheckbox){
   //   level3InvStyleEasyCheckbox.checked = l3InvStyle === 'easy';
   //   level3InvStyleEasyCheckbox.disabled = !enabled;
   // }
-  if(level3InvStyleRow) level3InvStyleRow.classList.toggle('disabled', !enabled);
+  if(level3InvStyleRow) level3InvStyleRow.classList.toggle('disabled', !extras);
   // "Киношное" / "Показать drop2 и 3"
   {
     const cc = document.getElementById('level3CineCheckbox');
     const dc = document.getElementById('level3DropsCheckbox');
-    if(cc){ cc.checked = l3VoicingKind === 'cine'; cc.disabled = !enabled; }
-    if(dc){ dc.checked = l3VoicingKind === 'drop'; dc.disabled = !enabled; }
+    if(cc){ cc.checked = l3VoicingKind === 'cine'; cc.disabled = !extras; }
+    if(dc){ dc.checked = l3VoicingKind === 'drop'; dc.disabled = !extras; }
     const vr = document.getElementById('level3VoicingKindRow');
-    if(vr) vr.classList.toggle('disabled', !enabled);
+    if(vr) vr.classList.toggle('disabled', !extras);
   }
   const variantList = l3VariantButtonList();
   const count = variantList.length;
@@ -15842,12 +15847,12 @@ function renderL3InversionButtons(){
     btn.type = 'button';
     btn.className = 'ringBtn'
       + (l3Inversions.has(i) ? ' active' : '')
-      + (enabled ? '' : ' disabled')
+      + ((isDropVariant(i) ? extras : enabled) ? '' : ' disabled')
       + (isCineVariant(i) ? ' cineBtn' : '');
     btn.textContent = chordVariantLabel(i);
     btn.addEventListener('click', ()=>{
-      // при выбранном ладе (и в "Назови аккорд/лад") выбирать нельзя
-      if(!l3InversionsEnabled()) return;
+      // при выбранном ладе выбирать нельзя; в "Назови аккорд" — без Drop/"Киношного"
+      if(!(isDropVariant(i) ? l3InvExtrasEnabled() : l3InversionsEnabled())) return;
       if(l3Inversions.has(i)){
         if(l3Inversions.size === 1) return; // минимум один вариант остаётся
         l3Inversions.delete(i);
@@ -15866,7 +15871,7 @@ function renderL3InversionButtons(){
 // "правильно"/"удобно": нажата ровно одна галка; смена варианта сразу
 // загадывает новый вопрос (порядок нажатия нот меняется)
 function setL3InvStyle(style){
-  if(!l3InversionsEnabled()){ renderL3InversionButtons(); return; }
+  if(!l3InvExtrasEnabled()){ renderL3InversionButtons(); return; }
   if(l3InvStyle !== style){
     l3InvStyle = style;
     try{ localStorage.setItem(L3_INV_STYLE_KEY, style); }catch(e){}
@@ -15880,7 +15885,7 @@ function setL3InvStyle(style){
 // "Киношное" / "Показать drop2 и 3": включена одна из двух или ни одной;
 // смена — кнопки перестраиваются и загадывается новый вопрос
 function setL3VoicingKind(kind){
-  if(!l3InversionsEnabled()){ renderL3InversionButtons(); return; }
+  if(!l3InvExtrasEnabled()){ renderL3InversionButtons(); return; }
   l3VoicingKind = kind;
   try{ localStorage.setItem(L3_VOICING_KIND_KEY, kind); }catch(e){}
   renderL3InversionButtons();
@@ -16332,14 +16337,16 @@ function updateL3CenterModeLabel(){
     }
     return;
   }
-  if(practiceLevel !== 3 || !currentL3 || l3NameMode){
+  if(practiceLevel !== 3 || !currentL3 || (l3NameMode && currentL3.modeType)){
     centerModeLabelText.textContent = '';
     return;
   }
   // Аккорд: под названием пишем номер обращения (для основного вида —
   // ничего). Строка та же самая, что и для названия лада.
   if(!currentL3.modeType){
-    const inv = currentL3.inversion || 0;
+    // «Назови аккорд»: обращение пишется, только когда виден один круг —
+    // с клавиатурой или грифом его не пишем
+    const inv = (l3NameMode && l3ShowPiano) ? 0 : (currentL3.inversion || 0);
     centerModeLabelText.textContent = isDropVariant(inv) ? chordVariantLabel(inv) : (inv > 0 ? t('invLabel' + inv) : '');
     return;
   }
@@ -16975,11 +16982,31 @@ function l3NameCellColors(){
     return out;
   }
   const quietBlue = l3NameCenterOn ? null : keyBlendColor('rgba(59,109,145,0.8)');
-  const tonicKey = currentL3.ring + '-' + currentL3.index;
-  l3NameChordCells(currentL3.chordType, currentL3.ring, currentL3.index).forEach(k=>{
+  const tonicKey = l3NameShowRing() + '-' + l3NameTonicIndex();
+  const scheme = l3NameSchemeCells();
+  const keys = scheme ? Array.from(new Set(scheme.map(c => c.ring + '-' + c.index)))
+    : l3NameChordCells(currentL3.chordType, l3NameShowRing(), l3NameTonicIndex());
+  keys.forEach(k=>{
     out.push([k, (quietBlue && k !== tonicKey) ? quietBlue : 'var(--green)']);
   });
   return out;
+}
+
+/* "Назови аккорд": на каком кольце показывается аккорд. Без "Выбрать
+   тональность" — только по нажатой половинке кнопки типа аккорда (левая —
+   мажорный круг, правая — минорный), а не по кольцу, где выбрана нота;
+   с тональностью — на кольце ноты вопроса. */
+function l3NameShowRing(){ return l3KeyMode ? currentL3.ring : l3KeyboardSchemeRing(); }
+// ячейка тоники на этом кольце
+function l3NameTonicIndex(){
+  const pc = (currentL3.ring === 'minor' ? minorsSemitone : majorsSemitone)[currentL3.index];
+  return (l3NameShowRing() === 'minor' ? minorsSemitone : majorsSemitone).indexOf(pc);
+}
+/* Ячейки и знаки на них — по той же схеме ("С бемолями\диезами" или
+   "Правильно"), что и в обычном вопросе. */
+function l3NameSchemeCells(){
+  if(!currentL3 || currentL3.modeType) return null;
+  return l3SchemeCellsFor(currentL3.ring, currentL3.index, currentL3.chordType, currentL3.inversion, l3NameShowRing());
 }
 
 /* Ячейки аккорда ровно такие же, как в "Обучении" при "Вариант 1" /
@@ -17055,17 +17082,25 @@ function applyL3NameCircleHighlight(){
     l3NameHighlighted.push(k);
   });
   if(!currentL3.modeType){
-    const c = altFifthCell(currentL3.chordType, currentL3.ring, currentL3.index);
-    if(c){
-      const r = c.ring === 'major' ? (R2 + R3) / 2 : (R0 + R2) / 2;
-      const p = polar(CX, CY, r, c.idx * 30);
+    // красные ♯/♭ на ячейках: знаки выбранной схемы и квинта 7b5 / 7#5
+    const signs = new Map();
+    (l3NameSchemeCells() || []).forEach(c=>{
+      const cellPc = (c.ring === 'minor' ? minorsSemitone : majorsSemitone)[c.index];
+      if(c.sign && c.pc !== cellPc) signs.set(c.ring + '-' + c.index, c.sign);
+    });
+    const a = altFifthCell(currentL3.chordType, l3NameShowRing(), l3NameTonicIndex());
+    if(a && l3NameHighlighted.includes(a.ring + '-' + a.idx)) signs.set(a.ring + '-' + a.idx, a.sign);
+    signs.forEach((sign, key)=>{
+      const dash = key.lastIndexOf('-');
+      const r = key.slice(0, dash) === 'major' ? (R2 + R3) / 2 : (R0 + R2) / 2;
+      const p = polar(CX, CY, r, parseInt(key.slice(dash + 1)) * 30);
       const t = el('text', {x:p.x, y:p.y, class:'level3HintLabel'});
       const ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
       ts.setAttribute('class', 'accSign');
-      ts.textContent = c.sign;
+      ts.textContent = sign;
       t.appendChild(ts);
       l3NameAccLayer.appendChild(t);
-    }
+    });
   }
 }
 var l3NameAccLayer = null;
